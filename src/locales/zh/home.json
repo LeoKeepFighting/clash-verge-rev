@@ -8,7 +8,10 @@
     "cards": {
       "trafficStats": "流量统计",
       "networkSettings": "网络设置",
-      "proxyMode": "代理模式"
+      "proxyMode": "代理模式",
+      "profile": {
+        "switchProfile": "切换订阅"
+      }
     },
     "settings": {
       "cards": {

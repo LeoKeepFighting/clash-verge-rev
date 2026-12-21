@@ -8,7 +8,10 @@
     "cards": {
       "trafficStats": "トラフィック統計",
       "networkSettings": "ネットワーク設定",
-      "proxyMode": "プロキシモード"
+      "proxyMode": "プロキシモード",
+      "profile": {
+        "switchProfile": "Switch profile"
+      }
     },
     "settings": {
       "cards": {

@@ -207,6 +207,9 @@ export interface TranslationResources {
       page: {
         cards: {
           networkSettings: string
+          profile: {
+            switchProfile: string
+          }
           proxyMode: string
           trafficStats: string
         }

@@ -1,4 +1,6 @@
 import {
+  ArrowDropDown,
+  Check,
   CloudUploadOutlined,
   DnsOutlined,
   EventOutlined,
@@ -10,8 +12,14 @@ import {
 import {
   Box,
   Button,
+  ButtonBase,
+  ClickAwayListener,
   LinearProgress,
   Link,
+  MenuList,
+  MenuItem,
+  Popper,
+  type PopperProps,
   Stack,
   Typography,
   alpha,
@@ -20,14 +28,16 @@ import {
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import dayjs from 'dayjs'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
+import { useProfiles } from '@/hooks/use-profiles'
 import { useAppRefreshers } from '@/providers/app-data-context'
 import { updateProfile } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
+import { selectProfile } from '@/services/profiles'
 import { isValidUrl } from '@/utils/network'
 import { openExternalUrl } from '@/utils/open-external-url'
 import parseTraffic from '@/utils/parse-traffic'
@@ -39,6 +49,18 @@ const round = keyframes`
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 `
+
+// 下拉菜单宽度跟随触发器宽度，避免订阅名过长撑破布局
+const switcherModifiers: PopperProps['modifiers'] = [
+  {
+    name: 'matchAnchorWidth',
+    enabled: true,
+    phase: 'beforeRead',
+    fn: ({ state }) => {
+      state.styles.popper.width = `${state.rects.reference.width}px`
+    },
+  },
+]
 
 // 辅助函数解析URL和过期时间
 const parseUrl = (url?: string) => {
@@ -270,6 +292,25 @@ export const HomeProfileCard = ({
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { refreshAll } = useAppRefreshers()
+  const { profiles } = useProfiles()
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  const switcherAnchorRef = useRef<HTMLButtonElement>(null)
+
+  const profileItems = useMemo(
+    () => (profiles?.items ?? []).filter((p): p is ProfileItem => p != null),
+    [profiles],
+  )
+
+  const handleSwitch = useCallback(
+    (uid: string | null | undefined) => {
+      setSwitcherOpen(false)
+      if (!uid || uid === profiles?.current) return
+      selectProfile(uid, false, profiles?.current)
+      onProfileUpdated?.()
+      void refreshAll()
+    },
+    [profiles, onProfileUpdated, refreshAll],
+  )
 
   // 更新当前订阅
   const [updating, setUpdating] = useState(false)
@@ -364,7 +405,75 @@ export const HomeProfileCard = ({
 
   return (
     <EnhancedCard
-      title={cardTitle}
+      title={
+        current ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            {cardTitle}
+            <ButtonBase
+              ref={switcherAnchorRef}
+              aria-label={t('home.page.cards.profile.switchProfile')}
+              title={t('home.page.cards.profile.switchProfile')}
+              onClick={() => setSwitcherOpen((open) => !open)}
+              sx={{ ml: 0.5, borderRadius: 1, p: '2px', flexShrink: 0 }}
+            >
+              <ArrowDropDown fontSize="small" />
+            </ButtonBase>
+            <Popper
+              open={switcherOpen}
+              anchorEl={switcherAnchorRef.current}
+              placement="bottom-start"
+              modifiers={switcherModifiers}
+            >
+              <ClickAwayListener onClickAway={() => setSwitcherOpen(false)}>
+                <Box
+                  sx={{
+                    bgcolor: 'background.paper',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    borderRadius: 1.5,
+                    boxShadow: 3,
+                    maxHeight: 320,
+                    overflow: 'auto',
+                  }}
+                >
+                  <MenuList dense disablePadding>
+                    {profileItems.map((item) => {
+                      const isCurrent = item.uid === profiles?.current
+                      return (
+                        <MenuItem
+                          key={item.uid}
+                          selected={isCurrent}
+                          onClick={() => handleSwitch(item.uid)}
+                          sx={{ gap: 1 }}
+                        >
+                          {isCurrent ? (
+                            <Check sx={{ fontSize: 16, flexShrink: 0 }} />
+                          ) : (
+                            <Box sx={{ width: 16, flexShrink: 0 }} />
+                          )}
+                          <Box
+                            component="span"
+                            sx={{
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              maxWidth: 240,
+                            }}
+                          >
+                            {item.name}
+                          </Box>
+                        </MenuItem>
+                      )
+                    })}
+                  </MenuList>
+                </Box>
+              </ClickAwayListener>
+            </Popper>
+          </Box>
+        ) : (
+          cardTitle
+        )
+      }
       icon={<CloudUploadOutlined />}
       iconColor="info"
       action={cardAction}

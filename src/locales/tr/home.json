@@ -8,7 +8,10 @@
     "cards": {
       "trafficStats": "Trafik İstatistikleri",
       "networkSettings": "Ağ Ayarları",
-      "proxyMode": "Vekil Modu"
+      "proxyMode": "Vekil Modu",
+      "profile": {
+        "switchProfile": "Switch profile"
+      }
     },
     "settings": {
       "cards": {

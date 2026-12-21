@@ -8,7 +8,10 @@
     "cards": {
       "trafficStats": "Estadísticas de tráfico",
       "networkSettings": "Configuración de red",
-      "proxyMode": "Modo de proxy"
+      "proxyMode": "Modo de proxy",
+      "profile": {
+        "switchProfile": "Switch profile"
+      }
     },
     "settings": {
       "cards": {
