@@ -12,7 +12,7 @@ use anyhow::Result;
 use parking_lot::Mutex;
 use std::future::Future;
 use std::sync::LazyLock;
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::Listener as _;
 
@@ -41,6 +41,21 @@ impl LightweightState {
 }
 
 static LIGHTWEIGHT_STATE: AtomicU8 = AtomicU8::new(LightweightState::Normal as u8);
+
+/// Set when the process was launched with `--lightweight`. Boot takes the same
+/// path as `enable_silent_start` without requiring the config key, so manual
+/// launches keep showing the window. Secondary instances never reach this code:
+/// their argv is forwarded to the primary through the embedded server instead.
+static LIGHTWEIGHT_BOOT_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+pub fn request_lightweight_boot() {
+    LIGHTWEIGHT_BOOT_REQUESTED.store(true, Ordering::Release);
+}
+
+#[inline]
+pub fn lightweight_boot_requested() -> bool {
+    LIGHTWEIGHT_BOOT_REQUESTED.load(Ordering::Acquire)
+}
 
 struct WindowListener {
     handler_id: Option<tauri::EventId>,
@@ -133,7 +148,7 @@ pub async fn auto_lightweight_boot() -> Result<()> {
     if is_enable_auto && verge_config.latest_arc().enable_auto_light_weight_mode.unwrap_or(false) {
         enable_auto_light_weight_mode_at(generation).await;
     }
-    if is_silent_start {
+    if is_silent_start || lightweight_boot_requested() {
         entry_lightweight_mode().await;
     }
     Ok(())

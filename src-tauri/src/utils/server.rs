@@ -27,6 +27,16 @@ struct QueryParam {
     param: String,
 }
 
+#[derive(Deserialize, Debug)]
+struct SysProxyQuery {
+    on: bool,
+}
+
+#[derive(Deserialize, Debug)]
+struct ProfileQuery {
+    uid: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct InstanceRecord {
     port: u16,
@@ -233,7 +243,94 @@ fn start_embedded_server(listener: tokio::net::TcpListener, token: String) {
             Ok::<_, warp::Rejection>(warp::reply::with_status("ok".to_string(), warp::http::StatusCode::OK))
         });
 
-    let commands = auth.clone().and(visible).or(auth.and(scheme)).or(pac);
+    let sysproxy = warp::path!("commands" / "sysproxy")
+        .and(warp::query::<SysProxyQuery>())
+        .and_then(|query: SysProxyQuery| async move {
+            if !COMMANDS_READY.load(Ordering::Acquire) {
+                return Ok::<_, warp::Rejection>(warp::reply::with_status(
+                    "starting".to_string(),
+                    warp::http::StatusCode::SERVICE_UNAVAILABLE,
+                ));
+            }
+            // Await the patch so callers observe real failures (e.g. enabling the
+            // system proxy while the core is not running). Tray sync and the OS
+            // registry write come from the effects layer for free.
+            let outcome = AsyncHandler::spawn_blocking(move || {
+                AsyncHandler::block_on(async {
+                    crate::feat::patch_verge(
+                        &crate::config::IVerge {
+                            enable_system_proxy: Some(query.on),
+                            ..Default::default()
+                        },
+                        false,
+                    )
+                    .await
+                })
+            })
+            .await;
+            match outcome {
+                Ok(Ok(())) => Ok(warp::reply::with_status("ok".to_string(), warp::http::StatusCode::OK)),
+                Ok(Err(err)) => Ok(warp::reply::with_status(
+                    format!("{err:#}"),
+                    warp::http::StatusCode::INTERNAL_SERVER_ERROR,
+                )),
+                Err(err) => Ok(warp::reply::with_status(
+                    err.to_string(),
+                    warp::http::StatusCode::INTERNAL_SERVER_ERROR,
+                )),
+            }
+        });
+
+    let profile = warp::path!("commands" / "profile")
+        .and(warp::query::<ProfileQuery>())
+        .and_then(|query: ProfileQuery| async move {
+            if !COMMANDS_READY.load(Ordering::Acquire) {
+                return Ok::<_, warp::Rejection>(warp::reply::with_status(
+                    "starting".to_string(),
+                    warp::http::StatusCode::SERVICE_UNAVAILABLE,
+                ));
+            }
+            // Reuse the tauri command body: draft patch, forced core reload with
+            // rollback on failure, and re-entry protection are all built in.
+            let outcome = AsyncHandler::spawn_blocking(move || {
+                AsyncHandler::block_on(async {
+                    crate::cmd::profile::patch_profiles_config(crate::cmd::profile::ProfileSelection {
+                        current: Some(query.uid),
+                    })
+                    .await
+                })
+            })
+            .await;
+            match outcome {
+                Ok(Ok(crate::core::validate::ValidationOutcome::Valid))
+                | Ok(Ok(crate::core::validate::ValidationOutcome::Skipped { .. })) => {
+                    Ok(warp::reply::with_status("ok".to_string(), warp::http::StatusCode::OK))
+                }
+                Ok(Ok(crate::core::validate::ValidationOutcome::Busy)) => Ok(warp::reply::with_status(
+                    "busy".to_string(),
+                    warp::http::StatusCode::CONFLICT,
+                )),
+                Ok(Ok(crate::core::validate::ValidationOutcome::Invalid { message, .. })) => {
+                    Ok(warp::reply::with_status(message, warp::http::StatusCode::BAD_REQUEST))
+                }
+                Ok(Err(err)) => Ok(warp::reply::with_status(
+                    format!("{err:#}"),
+                    warp::http::StatusCode::INTERNAL_SERVER_ERROR,
+                )),
+                Err(err) => Ok(warp::reply::with_status(
+                    err.to_string(),
+                    warp::http::StatusCode::INTERNAL_SERVER_ERROR,
+                )),
+            }
+        });
+
+    let commands = auth
+        .clone()
+        .and(visible)
+        .or(auth.clone().and(scheme))
+        .or(auth.clone().and(sysproxy))
+        .or(auth.and(profile))
+        .or(pac);
     AsyncHandler::spawn(move || async move {
         warp::serve(commands)
             .incoming(listener)

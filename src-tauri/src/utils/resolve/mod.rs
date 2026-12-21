@@ -218,7 +218,10 @@ async fn refresh_tray_menu() {
 
 async fn init_window() {
     let is_silent_start = Config::verge().await.data_arc().enable_silent_start.unwrap_or(false);
-    WindowManager::create_window(!is_silent_start).await;
+    // Skip window creation for the --lightweight boot flag as well, so the
+    // window never flashes before being destroyed by auto_lightweight_boot.
+    let skip_window = is_silent_start || crate::core::lightweight::lightweight_boot_requested();
+    WindowManager::create_window(!skip_window).await;
 }
 
 #[cfg(target_os = "macos")]

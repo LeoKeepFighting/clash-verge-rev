@@ -158,6 +158,11 @@ fn handle_singleton_startup(
 }
 
 pub fn run() -> std::process::ExitCode {
+    // Honor `--lightweight`: enter lightweight mode directly at boot.
+    if std::env::args().any(|arg| arg == "--lightweight") {
+        core::lightweight::request_lightweight_boot();
+    }
+
     #[cfg(all(target_os = "macos", not(debug_assertions), not(test)))]
     if utils::macos_launch_guard::enforce_before_initialization() == utils::macos_launch_guard::LaunchDisposition::Exit
     {
