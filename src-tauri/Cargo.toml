@@ -162,7 +162,10 @@ windows-sys.workspace = true
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-global-shortcut = "2.4.1"
-tauri-plugin-updater = "2.14.1"
+# system-proxy 特性默认开启：updater 会跟随 Windows 系统代理（Clash Verge 自身
+# 开了系统代理时即走 mihomo），节点不可用时检查更新必失败；关掉后直连，
+# gh-proxy 镜像端点可达。TLS/zip 保持默认特性不变。
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls", "zip"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

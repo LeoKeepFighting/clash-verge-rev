@@ -111,17 +111,20 @@ jobs:
             const [sigFile, version, tag, exe] = process.argv.slice(1)
             const sig = fs.readFileSync(sigFile, 'utf8').trim()
             const url = 'https://github.com/' + process.env.GITHUB_REPOSITORY + '/releases/download/' + tag + '/' + exe
-            fs.writeFileSync('update.json', JSON.stringify({
+            const manifest = (u) => JSON.stringify({
               name: version,
               notes: 'Fork build ' + version,
               pub_date: new Date().toISOString(),
               platforms: {
-                'windows-x86_64': { signature: sig, url },
-                'windows-x86_64-nsis': { signature: sig, url },
+                'windows-x86_64': { signature: sig, url: u },
+                'windows-x86_64-nsis': { signature: sig, url: u },
               },
-            }, null, 2))
+            }, null, 2)
+            fs.writeFileSync('update.json', manifest(url))
+            // 镜像清单：下载 url 同样走 gh-proxy，github 直连被墙时安装包也能下
+            fs.writeFileSync('update-proxy.json', manifest('https://gh-proxy.com/' + url))
           " "$SIG_FILE" "$VERSION" "$TAG" "$EXE"
           gh release view updater --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create updater --repo "$GITHUB_REPOSITORY" \
                 --title "Fork updater manifest" --notes "Rolling update manifest for fork builds"
-          gh release upload updater --repo "$GITHUB_REPOSITORY" update.json --clobber
+          gh release upload updater --repo "$GITHUB_REPOSITORY" update.json update-proxy.json --clobber
