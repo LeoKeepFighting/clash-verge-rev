@@ -34,8 +34,9 @@ jobs:
           UP_TAG=$(gh api repos/clash-verge-rev/clash-verge-rev/releases/latest --jq .tag_name)
           UP_VER="${UP_TAG#v}"
           # fork 滚动 tag 上的更新清单没有、或版本落后，就需要同步
+          # 清单 name 是 fork tag（fork-vX.Y.Z-sha），用正则取其中的版本号
           FORK_VER=$(curl -fsSL "https://github.com/${{ github.repository }}/releases/download/updater/update.json" \
-            | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).name.replace(/^v/, '')" 2>/dev/null || echo none)
+            | node -p "const m = JSON.parse(require('fs').readFileSync(0, 'utf8')).name.match(/(\d+\.\d+\.\d+)/); m ? m[1] : 'none'" 2>/dev/null || echo none)
           echo "upstream=$UP_VER fork=$FORK_VER"
           if [ "$UP_VER" = "$FORK_VER" ]; then
             echo synced=true >> "$GITHUB_OUTPUT"

@@ -67,8 +67,12 @@ jobs:
         run: |
           $exe = Get-ChildItem "target/${{ env.TARGET }}/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
           if (-not $exe) { throw "installer not found under target/${{ env.TARGET }}/release/bundle/nsis/" }
+          # 更新清单要读 release 上的 .sig 生成签名，必须一起上传
+          $sig = Get-ChildItem "target/${{ env.TARGET }}/release/bundle/nsis/*-setup.exe.sig" | Select-Object -First 1
+          if (-not $sig) { throw "updater signature not found under target/${{ env.TARGET }}/release/bundle/nsis/" }
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
           "installer=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+          "signature=$($sig.FullName)" >> $env:GITHUB_OUTPUT
           "hash=$hash" >> $env:GITHUB_OUTPUT
 
       - name: Create GitHub release
@@ -86,7 +90,8 @@ jobs:
             --title "Clash Verge $VERSION (fork)" \
             --notes "Fork build of dev @ ${GITHUB_SHA}.
           SHA256: ${{ steps.collect.outputs.hash }}" \
-            "${{ steps.collect.outputs.installer }}"
+            "${{ steps.collect.outputs.installer }}" \
+            "${{ steps.collect.outputs.signature }}"
 
       - name: Publish updater manifest
         # 复用上游脚本：读最新 release 的 setup.exe + .sig 生成 update.json，
