@@ -55,7 +55,10 @@ jobs:
           pnpm run prebuild ${{ env.TARGET }}
 
       - name: Tauri build
-        run: pnpm build --target ${{ env.TARGET }}
+        env:
+          NODE_OPTIONS: '--max_old_space_size=4096'
+        # fork 无上游 TAURI 私钥；关掉 updater 签名产物，NSIS 主包不受影响
+        run: pnpm exec tauri build --target ${{ env.TARGET }} --config src-tauri/tauri.fork.conf.json
 
       - name: Collect installer
         id: collect
