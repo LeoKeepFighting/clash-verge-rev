@@ -28,7 +28,14 @@ import {
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import dayjs from 'dayjs'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
@@ -37,7 +44,11 @@ import { useAppRefreshers } from '@/providers/app-data-context'
 import { updateProfile } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import { selectProfile } from '@/services/profiles'
+import {
+  getProfileSwitch,
+  selectProfile,
+  subscribeProfileSwitch,
+} from '@/services/profiles'
 import { isValidUrl } from '@/utils/network'
 import { openExternalUrl } from '@/utils/open-external-url'
 import parseTraffic from '@/utils/parse-traffic'
@@ -50,7 +61,7 @@ const round = keyframes`
   to { transform: rotate(360deg); }
 `
 
-// 下拉菜单宽度跟随触发器宽度，避免订阅名过长撑破布局
+// 下拉菜单宽度跟随卡片标题容器（锚点）宽度，与"当前节点"卡一致；订阅名过长时在菜单项内截断
 const switcherModifiers: PopperProps['modifiers'] = [
   {
     name: 'matchAnchorWidth',
@@ -294,7 +305,13 @@ export const HomeProfileCard = ({
   const { refreshAll } = useAppRefreshers()
   const { profiles } = useProfiles()
   const [switcherOpen, setSwitcherOpen] = useState(false)
-  const switcherAnchorRef = useRef<HTMLButtonElement>(null)
+  // 锚在标题容器上而非小图标按钮上，菜单宽度才能跟随卡片（同"当前节点"卡模式）
+  const switcherAnchorRef = useRef<HTMLDivElement>(null)
+  const switchSnapshot = useSyncExternalStore(
+    subscribeProfileSwitch,
+    getProfileSwitch,
+  )
+  const pendingSwitchRef = useRef(false)
 
   const profileItems = useMemo(
     () => (profiles?.items ?? []).filter((p): p is ProfileItem => p != null),
@@ -305,12 +322,20 @@ export const HomeProfileCard = ({
     (uid: string | null | undefined) => {
       setSwitcherOpen(false)
       if (!uid || uid === profiles?.current) return
+      pendingSwitchRef.current = true
       selectProfile(uid, false, profiles?.current)
-      onProfileUpdated?.()
-      void refreshAll()
     },
-    [profiles, onProfileUpdated, refreshAll],
+    [profiles],
   )
+
+  // selectProfile 只负责排队，切换异步完成；等快照回到 null 再刷新，
+  // 避免用旧订阅数据覆盖新状态、或其他卡片停留在旧订阅的数据上
+  useEffect(() => {
+    if (!pendingSwitchRef.current || switchSnapshot !== null) return
+    pendingSwitchRef.current = false
+    onProfileUpdated?.()
+    refreshAll().catch(console.error)
+  }, [switchSnapshot, onProfileUpdated, refreshAll])
 
   // 更新当前订阅
   const [updating, setUpdating] = useState(false)
@@ -407,10 +432,12 @@ export const HomeProfileCard = ({
     <EnhancedCard
       title={
         current ? (
-          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+          <Box
+            ref={switcherAnchorRef}
+            sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}
+          >
             {cardTitle}
             <ButtonBase
-              ref={switcherAnchorRef}
               aria-label={t('home.page.cards.profile.switchProfile')}
               title={t('home.page.cards.profile.switchProfile')}
               onClick={() => setSwitcherOpen((open) => !open)}
@@ -423,6 +450,7 @@ export const HomeProfileCard = ({
               anchorEl={switcherAnchorRef.current}
               placement="bottom-start"
               modifiers={switcherModifiers}
+              sx={{ zIndex: (theme) => theme.zIndex.modal }}
             >
               <ClickAwayListener onClickAway={() => setSwitcherOpen(false)}>
                 <Box
