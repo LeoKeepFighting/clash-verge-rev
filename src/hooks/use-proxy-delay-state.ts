@@ -10,7 +10,7 @@ import {
   type ResolvedProxyMember,
 } from '@/types/proxy-view'
 
-const PRESET_PROXY_NAMES = [
+export const PRESET_PROXY_NAMES = [
   'DIRECT',
   'REJECT',
   'REJECT-DROP',
