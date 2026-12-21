@@ -208,7 +208,10 @@ export interface TranslationResources {
         cards: {
           networkSettings: string
           profile: {
+            reactivate: string
             switchProfile: string
+            title: string
+            updateSubscription: string
           }
           proxyMode: string
           trafficStats: string

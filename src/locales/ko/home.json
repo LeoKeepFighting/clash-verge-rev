@@ -10,7 +10,10 @@
       "networkSettings": "네트워크 설정",
       "proxyMode": "프록시 모드",
       "profile": {
-        "switchProfile": "Switch profile"
+        "title": "Subscription list",
+        "switchProfile": "Switch profile",
+        "updateSubscription": "Update subscription",
+        "reactivate": "Reactivate"
       }
     },
     "settings": {

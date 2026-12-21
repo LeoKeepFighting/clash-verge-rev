@@ -5,6 +5,7 @@ import {
   DnsOutlined,
   EventOutlined,
   LaunchOutlined,
+  LocalFireDepartmentRounded,
   SpeedOutlined,
   StorageOutlined,
   UpdateOutlined,
@@ -12,7 +13,6 @@ import {
 import {
   Box,
   Button,
-  ButtonBase,
   ClickAwayListener,
   LinearProgress,
   Link,
@@ -61,7 +61,24 @@ const round = keyframes`
   to { transform: rotate(360deg); }
 `
 
-// 下拉菜单宽度跟随卡片标题容器（锚点）宽度，与"当前节点"卡一致；订阅名过长时在菜单项内截断
+// 头部实体按钮：黑底白字，暗色主题下自动反色，避免黑按钮消失在暗底上
+const headerButtonSx = {
+  bgcolor: 'text.primary',
+  color: 'background.paper',
+  borderRadius: 1.5,
+  textTransform: 'none',
+  flexShrink: 0,
+  '&:hover': { bgcolor: 'text.primary', opacity: 0.85 },
+}
+
+// 头部图标按钮：无文字，悬停提示与 aria-label 复用动作 i18n 键
+const iconButtonSx = {
+  ...headerButtonSx,
+  minWidth: 0,
+  px: '8px',
+}
+
+// 下拉菜单宽度跟随选择框（锚点）宽度，与"当前节点"卡一致；订阅名过长时在菜单项内截断
 const switcherModifiers: PopperProps['modifiers'] = [
   {
     name: 'matchAnchorWidth',
@@ -99,11 +116,9 @@ interface HomeProfileCardProps {
 // 提取独立组件减少主组件复杂度
 const ProfileDetails = ({
   current,
-  onUpdateProfile,
   updating,
 }: {
   current: ProfileItem
-  onUpdateProfile: () => void
   updating: boolean
 }) => {
   const { t } = useTranslation()
@@ -196,17 +211,10 @@ const ProfileDetails = ({
               fontSize="small"
               color="action"
               sx={{
-                cursor: 'pointer',
                 animation: updating ? `${round} 1.5s linear infinite` : 'none',
               }}
-              onClick={onUpdateProfile}
             />
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ cursor: 'pointer' }}
-              onClick={onUpdateProfile}
-            >
+            <Typography variant="body2" color="text.secondary">
               {t('shared.labels.updateTime')}:{' '}
               <Box component="span" sx={{ fontWeight: 'medium' }}>
                 {dayjs(current.updated * 1000).format('YYYY-MM-DD HH:mm')}
@@ -305,8 +313,7 @@ export const HomeProfileCard = ({
   const { refreshAll } = useAppRefreshers()
   const { profiles } = useProfiles()
   const [switcherOpen, setSwitcherOpen] = useState(false)
-  // 锚在标题容器上而非小图标按钮上，菜单宽度才能跟随卡片（同"当前节点"卡模式）
-  const switcherAnchorRef = useRef<HTMLDivElement>(null)
+  const switcherAnchorRef = useRef<HTMLButtonElement>(null)
   const switchSnapshot = useSyncExternalStore(
     subscribeProfileSwitch,
     getProfileSwitch,
@@ -363,88 +370,117 @@ export const HomeProfileCard = ({
     }
   })
 
+  // 重新激活：对当前订阅强制重跑一次激活（selectProfile force=true）
+  const onReactivate = useCallback(() => {
+    if (!current?.uid) return
+    pendingSwitchRef.current = true
+    selectProfile(current.uid, true, current.uid)
+  }, [current])
+
   // 导航到订阅页面
   const goToProfiles = useCallback(() => {
     Promise.resolve(navigate('/profile')).catch(console.error)
   }, [navigate])
 
-  // 卡片标题
-  const cardTitle = useMemo(() => {
-    if (!current) return t('profiles.page.title')
-
-    if (!current.home) return current.name
-
-    return (
-      <Link
-        component="button"
-        variant="h6"
-        onClick={() => current.home && openProfileHome(current.home)}
-        sx={{
-          color: 'inherit',
-          textDecoration: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          minWidth: 0,
-          maxWidth: '100%',
-          fontWeight: 'medium',
-          fontSize: 18,
-          '& > span': {
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            flex: 1,
-          },
-        }}
-        title={current.name!}
-      >
-        <span>{current.name}</span>
-        <LaunchOutlined
-          fontSize="inherit"
-          sx={{
-            ml: 0.5,
-            fontSize: '0.8rem',
-            opacity: 0.7,
-            flexShrink: 0,
-          }}
-        />
-      </Link>
-    )
-  }, [current, t])
-
-  // 卡片操作按钮
+  // 卡片操作区：更新订阅 / 重新激活（纯图标）+ 原有订阅按钮
   const cardAction = useMemo(() => {
     if (!current) return null
 
     return (
-      <Button
-        variant="outlined"
-        size="small"
-        onClick={goToProfiles}
-        endIcon={<StorageOutlined fontSize="small" />}
-        sx={{ borderRadius: 1.5 }}
-      >
-        {t('layout.components.navigation.tabs.profiles')}
-      </Button>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Button
+          size="small"
+          variant="contained"
+          disabled={updating}
+          onClick={onUpdateProfile}
+          aria-label={t('home.page.cards.profile.updateSubscription')}
+          title={t('home.page.cards.profile.updateSubscription')}
+          sx={iconButtonSx}
+        >
+          <UpdateOutlined
+            sx={{
+              animation: updating
+                ? `${round} 1.5s linear infinite`
+                : 'none',
+            }}
+          />
+        </Button>
+        <Button
+          size="small"
+          variant="contained"
+          onClick={onReactivate}
+          aria-label={t('home.page.cards.profile.reactivate')}
+          title={t('home.page.cards.profile.reactivate')}
+          sx={iconButtonSx}
+        >
+          <LocalFireDepartmentRounded />
+        </Button>
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={goToProfiles}
+          endIcon={<StorageOutlined fontSize="small" />}
+          sx={{ borderRadius: 1.5 }}
+        >
+          {t('layout.components.navigation.tabs.profiles')}
+        </Button>
+      </Box>
     )
-  }, [current, goToProfiles, t])
+  }, [
+    current,
+    goToProfiles,
+    t,
+    updating,
+    onUpdateProfile,
+    onReactivate,
+  ])
 
   return (
     <EnhancedCard
-      title={
-        current ? (
-          <Box
-            ref={switcherAnchorRef}
-            sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}
-          >
-            {cardTitle}
-            <ButtonBase
+      title={t('home.page.cards.profile.title')}
+      icon={<CloudUploadOutlined />}
+      iconColor="info"
+      action={cardAction}
+    >
+      {current ? (
+        <Stack spacing={2}>
+          <Box>
+            <Button
+              fullWidth
+              variant="outlined"
+              ref={switcherAnchorRef}
               aria-label={t('home.page.cards.profile.switchProfile')}
-              title={t('home.page.cards.profile.switchProfile')}
+              aria-haspopup="listbox"
+              aria-expanded={switcherOpen}
               onClick={() => setSwitcherOpen((open) => !open)}
-              sx={{ ml: 0.5, borderRadius: 1, p: '2px', flexShrink: 0 }}
+              endIcon={
+                <ArrowDropDown
+                  sx={{
+                    transform: switcherOpen ? 'rotate(180deg)' : undefined,
+                  }}
+                />
+              }
+              sx={{
+                justifyContent: 'space-between',
+                textTransform: 'none',
+                borderRadius: 1.5,
+                px: 1.5,
+              }}
             >
-              <ArrowDropDown fontSize="small" />
-            </ButtonBase>
+              <Box
+                component="span"
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  textAlign: 'left',
+                }}
+              >
+                {current.name}
+              </Box>
+            </Button>
             <Popper
               open={switcherOpen}
               anchorEl={switcherAnchorRef.current}
@@ -498,20 +534,8 @@ export const HomeProfileCard = ({
               </ClickAwayListener>
             </Popper>
           </Box>
-        ) : (
-          cardTitle
-        )
-      }
-      icon={<CloudUploadOutlined />}
-      iconColor="info"
-      action={cardAction}
-    >
-      {current ? (
-        <ProfileDetails
-          current={current}
-          onUpdateProfile={onUpdateProfile}
-          updating={updating}
-        />
+          <ProfileDetails current={current} updating={updating} />
+        </Stack>
       ) : (
         <EmptyProfile onClick={goToProfiles} />
       )}

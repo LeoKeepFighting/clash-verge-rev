@@ -10,7 +10,10 @@
       "networkSettings": "Ağ Ayarları",
       "proxyMode": "Vekil Modu",
       "profile": {
-        "switchProfile": "Switch profile"
+        "title": "Subscription list",
+        "switchProfile": "Switch profile",
+        "updateSubscription": "Update subscription",
+        "reactivate": "Reactivate"
       }
     },
     "settings": {

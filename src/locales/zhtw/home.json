@@ -10,7 +10,10 @@
       "networkSettings": "網路設定",
       "proxyMode": "代理模式",
       "profile": {
-        "switchProfile": "切換訂閱"
+        "title": "訂閱列表",
+        "switchProfile": "切換訂閱",
+        "updateSubscription": "更新訂閱",
+        "reactivate": "重新激活"
       }
     },
     "settings": {

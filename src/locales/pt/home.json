@@ -10,7 +10,10 @@
       "networkSettings": "Configurações de rede",
       "proxyMode": "Modo de proxy",
       "profile": {
-        "switchProfile": "Switch profile"
+        "title": "Subscription list",
+        "switchProfile": "Switch profile",
+        "updateSubscription": "Update subscription",
+        "reactivate": "Reactivate"
       }
     },
     "settings": {
