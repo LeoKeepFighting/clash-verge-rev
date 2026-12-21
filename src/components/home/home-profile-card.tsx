@@ -320,8 +320,13 @@ export const HomeProfileCard = ({
   )
   const pendingSwitchRef = useRef(false)
 
+  // merge/script/rules 等扩展项名字为空且不可订阅，选择框只列 local/remote 订阅
   const profileItems = useMemo(
-    () => (profiles?.items ?? []).filter((p): p is ProfileItem => p != null),
+    () =>
+      (profiles?.items ?? []).filter(
+        (p): p is ProfileItem =>
+          p != null && (p.type === 'local' || p.type === 'remote'),
+      ),
     [profiles],
   )
 
@@ -357,6 +362,8 @@ export const HomeProfileCard = ({
         {
           id: `update-profile:${current.uid}`,
           errorNotice: false,
+          // 本地订阅没有远端可拉，后端成功路径静默；这里补一个成功提示避免"点了没反应"
+          successNotice: t('home.page.cards.profile.updateSuccess'),
         },
       )
       onProfileUpdated?.()
@@ -524,7 +531,7 @@ export const HomeProfileCard = ({
                               maxWidth: 240,
                             }}
                           >
-                            {item.name}
+                            {item.name ?? item.uid}
                           </Box>
                         </MenuItem>
                       )

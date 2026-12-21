@@ -13,7 +13,8 @@
         "title": "Subscription list",
         "switchProfile": "Switch profile",
         "updateSubscription": "Update subscription",
-        "reactivate": "Reactivate"
+        "reactivate": "Reactivate",
+        "updateSuccess": "Subscription updated"
       }
     },
     "settings": {

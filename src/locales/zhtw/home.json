@@ -13,7 +13,8 @@
         "title": "訂閱列表",
         "switchProfile": "切換訂閱",
         "updateSubscription": "更新訂閱",
-        "reactivate": "重新激活"
+        "reactivate": "重新激活",
+        "updateSuccess": "訂閱已更新"
       }
     },
     "settings": {

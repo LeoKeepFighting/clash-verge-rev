@@ -212,6 +212,7 @@ export interface TranslationResources {
             switchProfile: string
             title: string
             updateSubscription: string
+            updateSuccess: string
           }
           proxyMode: string
           trafficStats: string

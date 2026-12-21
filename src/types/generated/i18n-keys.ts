@@ -66,6 +66,7 @@ export const translationKeys = [
   'home.page.cards.profile.switchProfile',
   'home.page.cards.profile.updateSubscription',
   'home.page.cards.profile.reactivate',
+  'home.page.cards.profile.updateSuccess',
   'home.page.settings.cards.profile',
   'home.page.settings.cards.currentProxy',
   'home.page.settings.cards.network',
