@@ -57,7 +57,8 @@ jobs:
       - name: Tauri build
         env:
           NODE_OPTIONS: '--max_old_space_size=4096'
-        # fork 无上游 TAURI 私钥；关掉 updater 签名产物，NSIS 主包不受影响
+          # fork 自有更新签名私钥（secret），产物带 .sig 供 fork 更新清单使用
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
         run: pnpm exec tauri build --target ${{ env.TARGET }} --config src-tauri/tauri.fork.conf.json
 
       - name: Collect installer
@@ -86,3 +87,10 @@ jobs:
             --notes "Fork build of dev @ ${GITHUB_SHA}.
           SHA256: ${{ steps.collect.outputs.hash }}" \
             "${{ steps.collect.outputs.installer }}"
+
+      - name: Publish updater manifest
+        # 复用上游脚本：读最新 release 的 setup.exe + .sig 生成 update.json，
+        # 推到本仓库滚动 tag `updater`（fork 安装包的更新检查端点指向它）
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm updater

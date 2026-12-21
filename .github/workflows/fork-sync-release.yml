@@ -1,0 +1,63 @@
+name: Fork Sync Release
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: fork-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync upstream release into fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compare upstream version with fork manifest
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          UP_TAG=$(gh api repos/clash-verge-rev/clash-verge-rev/releases/latest --jq .tag_name)
+          UP_VER="${UP_TAG#v}"
+          # fork 滚动 tag 上的更新清单没有、或版本落后，就需要同步
+          FORK_VER=$(curl -fsSL "https://github.com/${{ github.repository }}/releases/download/updater/update.json" \
+            | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).name.replace(/^v/, '')" 2>/dev/null || echo none)
+          echo "upstream=$UP_VER fork=$FORK_VER"
+          if [ "$UP_VER" = "$FORK_VER" ]; then
+            echo synced=true >> "$GITHUB_OUTPUT"
+          else
+            echo synced=false >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge upstream dev
+        if: steps.compare.outputs.synced == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/clash-verge-rev/clash-verge-rev.git 2>/dev/null || true
+          git fetch upstream dev
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge upstream/dev -m "chore: sync upstream dev into fork"
+          git push origin dev
+
+      - name: Dispatch fork build
+        if: steps.compare.outputs.synced == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh workflow run fork-build.yml --repo "$GITHUB_REPOSITORY" --ref dev
