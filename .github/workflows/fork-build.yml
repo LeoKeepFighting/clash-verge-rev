@@ -1,0 +1,85 @@
+name: Fork Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TARGET: x86_64-pc-windows-msvc
+
+jobs:
+  build-windows:
+    name: Build Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.100.1'
+          targets: ${{ env.TARGET }}
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: 'v1-rust'
+          shared-key: 'rust-shared-stable-windows-fork'
+          workspaces: |
+            . -> target
+          cache-all-crates: true
+          cache-workspace-crates: true
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          run_install: false
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26.15.1'
+          cache: 'pnpm'
+
+      - name: Install dependencies and prebuild
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run prebuild ${{ env.TARGET }}
+
+      - name: Tauri build
+        run: pnpm build --target ${{ env.TARGET }}
+
+      - name: Collect installer
+        id: collect
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "src-tauri/target/${{ env.TARGET }}/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $exe) { throw "installer not found under src-tauri/target/${{ env.TARGET }}/release/bundle/nsis/" }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "installer=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+          "hash=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          TAG="fork-v${VERSION}-${GITHUB_SHA::7}"
+          # gh 会优先按 upstream 远端解析仓库，必须 --repo 钉住本仓库
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Clash Verge $VERSION (fork)" \
+            --notes "Fork build of dev @ ${GITHUB_SHA}.
+          SHA256: ${{ steps.collect.outputs.hash }}" \
+            "${{ steps.collect.outputs.installer }}"
