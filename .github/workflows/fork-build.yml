@@ -64,8 +64,8 @@ jobs:
         id: collect
         shell: pwsh
         run: |
-          $exe = Get-ChildItem "src-tauri/target/${{ env.TARGET }}/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
-          if (-not $exe) { throw "installer not found under src-tauri/target/${{ env.TARGET }}/release/bundle/nsis/" }
+          $exe = Get-ChildItem "target/${{ env.TARGET }}/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $exe) { throw "installer not found under target/${{ env.TARGET }}/release/bundle/nsis/" }
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
           "installer=$($exe.FullName)" >> $env:GITHUB_OUTPUT
           "hash=$hash" >> $env:GITHUB_OUTPUT
