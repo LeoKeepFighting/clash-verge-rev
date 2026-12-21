@@ -295,7 +295,7 @@ fn start_embedded_server(listener: tokio::net::TcpListener, token: String) {
             let outcome = AsyncHandler::spawn_blocking(move || {
                 AsyncHandler::block_on(async {
                     crate::cmd::profile::patch_profiles_config(crate::cmd::profile::ProfileSelection {
-                        current: Some(query.uid),
+                        current: Some(query.uid.into()),
                     })
                     .await
                 })
@@ -311,7 +311,10 @@ fn start_embedded_server(listener: tokio::net::TcpListener, token: String) {
                     warp::http::StatusCode::CONFLICT,
                 )),
                 Ok(Ok(crate::core::validate::ValidationOutcome::Invalid { message, .. })) => {
-                    Ok(warp::reply::with_status(message, warp::http::StatusCode::BAD_REQUEST))
+                    Ok(warp::reply::with_status(
+                        message.to_string(),
+                        warp::http::StatusCode::BAD_REQUEST,
+                    ))
                 }
                 Ok(Err(err)) => Ok(warp::reply::with_status(
                     format!("{err:#}"),
