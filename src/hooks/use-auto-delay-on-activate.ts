@@ -28,8 +28,11 @@ import { debugLog } from '@/utils/debug'
  * DelayManager, which owns caching, concurrency and notifications.
  */
 export const useAutoDelayOnActivate = (): void => {
+  // active=false: the data is needed, the 15s refetch poll is not. Registering
+  // a consumer from the root layout would rebuild the proxy view every 15s
+  // for the whole session.
+  const { proxyView } = useProxiesData(false)
   const { verge } = useVerge()
-  const { proxyView } = useProxiesData()
   const { isCoreDataPending } = useCoreDataStatus()
   const { current } = useProfiles()
   const snapshot = useSyncExternalStore(
@@ -44,13 +47,31 @@ export const useAutoDelayOnActivate = (): void => {
   // One round per activated profile per session; re-renders and repeated
   // events must not start a second burst for the same subscription.
   const lastRunUidRef = useRef<string | null>(null)
-  const latestRef = useRef({ proxyView, timeout })
-  latestRef.current = { proxyView, timeout }
+  // The proxy view present when a switch began. A round triggered at settle
+  // must not measure this (stale) view; it waits for the refreshed one.
+  const switchViewRef = useRef<{ view: unknown } | null>(null)
+  const latestRef = useRef({
+    proxyView,
+    timeout,
+    defaultLatencyTest: verge?.default_latency_test ?? '',
+  })
+  latestRef.current = {
+    proxyView,
+    timeout,
+    defaultLatencyTest: verge?.default_latency_test ?? '',
+  }
 
   const runAllGroups = useCallback(() => {
     const view = latestRef.current.proxyView
     if (!view) return
-    for (const group of view.groups) {
+    const groups = view.groups
+    // One group's batch at a time: DelayManager caps a batch at 10 workers,
+    // so launching every group at once would fan out group-count × 10 probes
+    // against the core and its proxies. Chaining keeps the trigger
+    // fire-and-forget while bounding the load like the manual per-group path.
+    const runNext = (index: number) => {
+      if (index >= groups.length) return
+      const group = groups[index]
       const members: InteractableProxyMember[] = []
       for (const member of group.members) {
         let resolved
@@ -68,28 +89,50 @@ export const useAutoDelayOnActivate = (): void => {
           members.push(resolved)
         }
       }
-      if (members.length === 0) continue
-      debugLog(
-        `[AutoDelay] testing group ${group.name}: ${members.length} members`,
-      )
-      // Fire-and-forget: DelayManager owns concurrency, caching and the
-      // settle notification; a failed round must not disturb the user.
-      delayManager
-        .checkListDelay(members, group.name, latestRef.current.timeout)
-        .catch((error) => {
-          debugLog(`[AutoDelay] group ${group.name} test failed`, error)
-        })
+      if (members.length > 0) {
+        // Honor the subscription's own test URL, else the user's default;
+        // setUrl rejects invalid values and keeps the existing entry.
+        const url = group.testUrl || latestRef.current.defaultLatencyTest
+        if (url) delayManager.setUrl(group.name, url)
+        debugLog(
+          `[AutoDelay] testing group ${group.name}: ${members.length} members`,
+        )
+        delayManager
+          .checkListDelay(members, group.name, latestRef.current.timeout)
+          .catch((error) => {
+            debugLog(`[AutoDelay] group ${group.name} test failed`, error)
+          })
+          .finally(() => runNext(index + 1))
+        return
+      }
+      runNext(index + 1)
     }
+    runNext(0)
   }, [])
 
   useEffect(() => {
     if (!enabled) return
     if (isCoreDataPending) return
     if (!uid) return
-    // A switch is in flight: wait for it to settle before testing.
-    if (snapshot) return
     if (!proxyView) return
-    if (lastRunUidRef.current === uid) return
+    if (snapshot) {
+      // A switch is in flight: remember the view a round must not run against.
+      if (switchViewRef.current === null) {
+        switchViewRef.current = { view: proxyView }
+      }
+      return
+    }
+    if (lastRunUidRef.current === uid) {
+      switchViewRef.current = null
+      return
+    }
+    if (switchViewRef.current !== null) {
+      // Settled, but the view is unchanged since the switch began, so it is
+      // still the pre-switch view: defer the round instead of measuring
+      // stale data (or double-bursting a round still in flight).
+      if (proxyView === switchViewRef.current.view) return
+      switchViewRef.current = null
+    }
     lastRunUidRef.current = uid
     runAllGroups()
   }, [enabled, isCoreDataPending, uid, snapshot, proxyView, runAllGroups])
