@@ -256,7 +256,7 @@ fn start_embedded_server(listener: tokio::net::TcpListener, token: String) {
             // system proxy while the core is not running). Tray sync and the OS
             // registry write come from the effects layer for free.
             let outcome = AsyncHandler::spawn_blocking(move || {
-                AsyncHandler::block_on(async {
+                AsyncHandler::block_on(async move {
                     crate::feat::patch_verge(
                         &crate::config::IVerge {
                             enable_system_proxy: Some(query.on),
