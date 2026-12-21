@@ -14,6 +14,7 @@ import {
   Box,
   Button,
   ClickAwayListener,
+  IconButton,
   LinearProgress,
   Link,
   MenuList,
@@ -21,6 +22,7 @@ import {
   Popper,
   type PopperProps,
   Stack,
+  Tooltip,
   Typography,
   alpha,
   keyframes,
@@ -61,22 +63,6 @@ const round = keyframes`
   to { transform: rotate(360deg); }
 `
 
-// 头部实体按钮：黑底白字，暗色主题下自动反色，避免黑按钮消失在暗底上
-const headerButtonSx = {
-  bgcolor: 'text.primary',
-  color: 'background.paper',
-  borderRadius: 1.5,
-  textTransform: 'none',
-  flexShrink: 0,
-  '&:hover': { bgcolor: 'text.primary', opacity: 0.85 },
-}
-
-// 头部图标按钮：无文字，悬停提示与 aria-label 复用动作 i18n 键
-const iconButtonSx = {
-  ...headerButtonSx,
-  minWidth: 0,
-  px: '8px',
-}
 
 // 下拉菜单宽度跟随选择框（锚点）宽度，与"当前节点"卡一致；订阅名过长时在菜单项内截断
 const switcherModifiers: PopperProps['modifiers'] = [
@@ -395,33 +381,35 @@ export const HomeProfileCard = ({
 
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Button
-          size="small"
-          variant="contained"
-          disabled={updating}
-          onClick={onUpdateProfile}
-          aria-label={t('home.page.cards.profile.updateSubscription')}
-          title={t('home.page.cards.profile.updateSubscription')}
-          sx={iconButtonSx}
-        >
-          <UpdateOutlined
-            sx={{
-              animation: updating
-                ? `${round} 1.5s linear infinite`
-                : 'none',
-            }}
-          />
-        </Button>
-        <Button
-          size="small"
-          variant="contained"
-          onClick={onReactivate}
-          aria-label={t('home.page.cards.profile.reactivate')}
-          title={t('home.page.cards.profile.reactivate')}
-          sx={iconButtonSx}
-        >
-          <LocalFireDepartmentRounded />
-        </Button>
+        <Tooltip title={t('home.page.cards.profile.updateSubscription')}>
+          <span>
+            <IconButton
+              size="small"
+              color="inherit"
+              disabled={updating}
+              onClick={onUpdateProfile}
+              aria-label={t('home.page.cards.profile.updateSubscription')}
+            >
+              <UpdateOutlined
+                sx={{
+                  animation: updating
+                    ? `${round} 1.5s linear infinite`
+                    : 'none',
+                }}
+              />
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Tooltip title={t('home.page.cards.profile.reactivate')}>
+          <IconButton
+            size="small"
+            color="inherit"
+            onClick={onReactivate}
+            aria-label={t('home.page.cards.profile.reactivate')}
+          >
+            <LocalFireDepartmentRounded />
+          </IconButton>
+        </Tooltip>
         <Button
           variant="outlined"
           size="small"
