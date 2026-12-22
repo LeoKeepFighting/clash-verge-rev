@@ -37,6 +37,11 @@ struct ProfileQuery {
     uid: String,
 }
 
+#[derive(Deserialize, Debug)]
+struct UpdateQuery {
+    uid: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct InstanceRecord {
     port: u16,
@@ -327,11 +332,43 @@ fn start_embedded_server(listener: tokio::net::TcpListener, token: String) {
             }
         });
 
+    // Refresh a remote profile from its subscription URL. Reuses the tauri
+    // command body so the official update path (download + validation + apply)
+    // is the single owner of profile mutation.
+    let update = warp::path!("commands" / "update")
+        .and(warp::query::<UpdateQuery>())
+        .and_then(|query: UpdateQuery| async move {
+            if !COMMANDS_READY.load(Ordering::Acquire) {
+                return Ok::<_, warp::Rejection>(warp::reply::with_status(
+                    "starting".to_string(),
+                    warp::http::StatusCode::SERVICE_UNAVAILABLE,
+                ));
+            }
+            let outcome = AsyncHandler::spawn_blocking(move || {
+                AsyncHandler::block_on(async move {
+                    crate::cmd::profile::update_profile(query.uid.into(), None).await
+                })
+            })
+            .await;
+            match outcome {
+                Ok(Ok(())) => Ok(warp::reply::with_status("ok".to_string(), warp::http::StatusCode::OK)),
+                Ok(Err(err)) => Ok(warp::reply::with_status(
+                    format!("{err:#}"),
+                    warp::http::StatusCode::INTERNAL_SERVER_ERROR,
+                )),
+                Err(err) => Ok(warp::reply::with_status(
+                    err.to_string(),
+                    warp::http::StatusCode::INTERNAL_SERVER_ERROR,
+                )),
+            }
+        });
+
     let commands = auth
         .clone()
         .and(visible)
         .or(auth.clone().and(scheme))
         .or(auth.clone().and(sysproxy))
+        .or(auth.clone().and(update))
         .or(auth.and(profile))
         .or(pac);
     AsyncHandler::spawn(move || async move {
