@@ -17,8 +17,8 @@ use tristr::alias::String;
 
 use crate::{
     auto_delay::{
-        is_interactable_group, is_skippable_mode, resolve_interval_minutes, resolve_test_url,
-        resolve_timeout_ms,
+        fixed_to_restore, is_interactable_group, is_skippable_mode, resolve_interval_minutes,
+        resolve_test_url, resolve_timeout_ms,
     },
     config::Config,
     core::handle::Handle,
@@ -101,7 +101,22 @@ async fn run_full_round(timeout_ms: u32, default_test_url: Option<&str>) -> Resu
             continue;
         }
         let url = resolve_test_url(proxy.test_url.as_deref(), default_test_url);
-        match Handle::mihomo().delay_group(name, &url, timeout_ms).await {
+        // A group delay test clears the group's fixed (pinned) node; re-select
+        // it afterwards so background rounds never disturb the user's choice.
+        // Restore regardless of the test outcome: post-failure kernel state is
+        // unknown, and the select is idempotent.
+        let fixed = fixed_to_restore(proxy.fixed.as_deref());
+        let delay = Handle::mihomo().delay_group(name, &url, timeout_ms).await;
+        if let Some(fixed) = fixed {
+            if let Err(e) = Handle::mihomo().select_node_for_group(name, &fixed).await {
+                logging!(
+                    warn,
+                    Type::Core,
+                    "auto delay: restore fixed node of group \"{name}\" failed: {e}"
+                );
+            }
+        }
+        match delay {
             Ok(_) => tested += 1,
             Err(e) => logging!(warn, Type::Core, "auto delay: group \"{name}\" failed: {e}"),
         }

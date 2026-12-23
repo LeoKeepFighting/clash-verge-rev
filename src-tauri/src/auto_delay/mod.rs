@@ -36,6 +36,15 @@ pub fn is_skippable_mode(mode: &str) -> bool {
     mode == "direct"
 }
 
+/// A group's fixed (pinned/selected) node that must be re-selected after a
+/// delay round clears it, mirroring tauri-plugin-mihomo's keep_fixed pattern.
+/// Whitespace-only values are skipped; exact names pass through unchanged.
+pub fn fixed_to_restore(fixed: Option<&str>) -> Option<String> {
+    fixed
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +92,14 @@ mod tests {
         assert!(is_skippable_mode("direct"));
         assert!(!is_skippable_mode("rule"));
         assert!(!is_skippable_mode("global"));
+    }
+
+    #[test]
+    fn fixed_to_restore_filters_empty() {
+        assert_eq!(fixed_to_restore(None), None);
+        assert_eq!(fixed_to_restore(Some("")), None);
+        assert_eq!(fixed_to_restore(Some("   ")), None);
+        // Exact node names pass through unchanged (kernel select needs an exact match)
+        assert_eq!(fixed_to_restore(Some(" 🇯🇵 node ")), Some(" 🇯🇵 node ".to_string()));
     }
 }
