@@ -6,6 +6,7 @@
 // mechanical pass.
 #![allow(unreachable_pub)]
 
+mod auto_delay;
 mod cmd;
 pub mod config;
 mod constants;

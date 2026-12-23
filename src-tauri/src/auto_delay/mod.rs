@@ -1,0 +1,83 @@
+//! Background delay-detection policy helpers (pure logic, no Tauri deps).
+
+pub const DEFAULT_INTERVAL_MINUTES: u64 = 5;
+pub const DEFAULT_TEST_URL: &str = "http://cp.cloudflare.com/generate_204";
+pub const DEFAULT_TIMEOUT_MS: u32 = 10_000;
+
+pub fn resolve_interval_minutes(raw: Option<u64>) -> u64 {
+    match raw {
+        Some(v) if v > 0 => v,
+        _ => DEFAULT_INTERVAL_MINUTES,
+    }
+}
+
+pub fn is_interactable_group(proxy_type: &str) -> bool {
+    matches!(proxy_type, "Selector" | "URLTest" | "Fallback" | "LoadBalance")
+}
+
+pub fn resolve_test_url(group_test_url: Option<&str>, default_test_url: Option<&str>) -> String {
+    for cand in [group_test_url, default_test_url] {
+        if let Some(u) = cand.map(str::trim).filter(|u| !u.is_empty()) {
+            return u.to_string();
+        }
+    }
+    DEFAULT_TEST_URL.to_string()
+}
+
+pub fn resolve_timeout_ms(raw: Option<i16>) -> u32 {
+    raw.filter(|v| *v > 0).map_or(DEFAULT_TIMEOUT_MS, |v| v as u32)
+}
+
+pub fn is_skippable_mode(mode: &str) -> bool {
+    mode == "direct"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interval_defaults_and_floor() {
+        assert_eq!(resolve_interval_minutes(None), 5);
+        assert_eq!(resolve_interval_minutes(Some(0)), 5);
+        assert_eq!(resolve_interval_minutes(Some(3)), 3);
+        assert_eq!(resolve_interval_minutes(Some(60)), 60);
+    }
+
+    #[test]
+    fn interactable_group_types() {
+        assert!(is_interactable_group("Selector"));
+        assert!(is_interactable_group("URLTest"));
+        assert!(is_interactable_group("Fallback"));
+        assert!(is_interactable_group("LoadBalance"));
+        assert!(!is_interactable_group("Direct"));
+        assert!(!is_interactable_group("Strict"));
+        assert!(!is_interactable_group("Compatibility"));
+    }
+
+    #[test]
+    fn test_url_resolution() {
+        let d = Some("http://default.example/generate_204");
+        assert_eq!(resolve_test_url(Some("http://g.example/x"), d), "http://g.example/x");
+        assert_eq!(resolve_test_url(None, d), "http://default.example/generate_204");
+        assert_eq!(resolve_test_url(Some("  "), d), "http://default.example/generate_204");
+        // Both absent → kernel-convention default
+        assert_eq!(resolve_test_url(None, None), "http://cp.cloudflare.com/generate_204");
+        assert_eq!(resolve_test_url(Some(""), None), "http://cp.cloudflare.com/generate_204");
+    }
+
+    #[test]
+    fn timeout_resolution() {
+        assert_eq!(resolve_timeout_ms(None), 10000);
+        assert_eq!(resolve_timeout_ms(Some(0)), 10000);
+        assert_eq!(resolve_timeout_ms(Some(-1)), 10000);
+        assert_eq!(resolve_timeout_ms(Some(3000)), 3000);
+    }
+
+    #[test]
+    fn direct_mode_skipped() {
+        assert!(is_skippable_mode("direct"));
+        assert!(!is_skippable_mode("rule"));
+        assert!(!is_skippable_mode("global"));
+    }
+}
