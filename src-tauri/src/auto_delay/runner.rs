@@ -66,6 +66,11 @@ pub fn spawn() {
                         ran_uids.insert(uid);
                     }
                     next_periodic = Some(Instant::now() + interval);
+                    if tested == 0 {
+                        // Gate on, mode runnable, core ready, yet no group probed:
+                        // all groups hidden or gone — make the silent round visible.
+                        logging!(warn, Type::Core, "auto delay round tested 0 group(s)");
+                    }
                     logging!(
                         info,
                         Type::Core,

@@ -7,10 +7,14 @@ pub use runner::spawn;
 pub const DEFAULT_INTERVAL_MINUTES: u64 = 5;
 pub const DEFAULT_TEST_URL: &str = "http://cp.cloudflare.com/generate_204";
 pub const DEFAULT_TIMEOUT_MS: u32 = 10_000;
+/// Ceiling for `auto_delay_detection_interval_minutes` (1 year, in minutes).
+/// Caps the user-editable config so `minutes * 60` and `Instant + Duration`
+/// cannot overflow on a pathological verge.yaml and kill the background task.
+pub const MAX_INTERVAL_MINUTES: u64 = 24 * 60 * 365;
 
 pub fn resolve_interval_minutes(raw: Option<u64>) -> u64 {
     match raw {
-        Some(v) if v > 0 => v,
+        Some(v) if v > 0 => v.min(MAX_INTERVAL_MINUTES),
         _ => DEFAULT_INTERVAL_MINUTES,
     }
 }
@@ -55,6 +59,15 @@ mod tests {
         assert_eq!(resolve_interval_minutes(Some(0)), 5);
         assert_eq!(resolve_interval_minutes(Some(3)), 3);
         assert_eq!(resolve_interval_minutes(Some(60)), 60);
+    }
+
+    #[test]
+    fn interval_is_capped_against_overflow() {
+        // 病态 verge.yaml 值不得透传:minutes*60 与 Instant+Duration 都会溢出
+        assert_eq!(resolve_interval_minutes(Some(u64::MAX)), 525_600);
+        assert_eq!(resolve_interval_minutes(Some(525_600)), 525_600);
+        assert_eq!(resolve_interval_minutes(Some(525_601)), 525_600);
+        assert_eq!(resolve_interval_minutes(Some(10 * 365 * 24 * 60)), 525_600);
     }
 
     #[test]
