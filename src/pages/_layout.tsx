@@ -13,7 +13,6 @@ import {
   WindowControls,
   WindowResizeHandles,
 } from '@/components/layout/window-controller'
-import { useAutoDelayOnActivate } from '@/hooks/use-auto-delay-on-activate'
 import { useI18n } from '@/hooks/use-i18n'
 import { useVerge } from '@/hooks/use-verge'
 import { useWindowDecorations } from '@/hooks/use-window'
@@ -124,7 +123,6 @@ const Layout = () => {
 
   useEventBus(handleNotice)
   usePendingFailures()
-  useAutoDelayOnActivate()
 
   useEffect(() => {
     if (language) {

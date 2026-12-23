@@ -1,5 +1,9 @@
 //! Background delay-detection policy helpers (pure logic, no Tauri deps).
 
+mod runner;
+
+pub use runner::spawn;
+
 pub const DEFAULT_INTERVAL_MINUTES: u64 = 5;
 pub const DEFAULT_TEST_URL: &str = "http://cp.cloudflare.com/generate_204";
 pub const DEFAULT_TIMEOUT_MS: u32 = 10_000;

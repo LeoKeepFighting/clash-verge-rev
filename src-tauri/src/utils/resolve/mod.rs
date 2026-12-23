@@ -82,6 +82,9 @@ async fn resolve_setup() {
 
     init_silent_updater();
 
+    // App-lifetime delay detection; must run without a main window (lightweight mode).
+    crate::auto_delay::spawn();
+
     let _ = futures::join!(
         core_init,
         init_tray(),
