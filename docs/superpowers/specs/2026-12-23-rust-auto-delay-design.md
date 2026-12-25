@@ -68,7 +68,7 @@
 ## 约束与红线
 
 - 本机无 MSVC；Rust 工具链为 rustup gnu（1.100.1），装在
-  `E:\Project\01-apps\{rustup,cargo}`，本地只做 `cargo check`/`cargo test`，
+  `E:\Workstation\01-apps\{rustup,cargo}`，本地只做 `cargo check`/`cargo test`，
   运行时验证靠 CI 出包后装机。
 - 新装机前**不重启 Verge**（磁盘文件是旧构建）。
 - git：dev 分支；commit 一律 `--no-verify`；英文 Conventional Commit +

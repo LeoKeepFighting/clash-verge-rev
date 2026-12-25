@@ -106,7 +106,7 @@ git commit -m "ci: add fork dispatch build workflow for windows installer"
 
 - [ ] **Step 1: 下载并校验安装包**
 
-  下载 Task 2 的 setup.exe 到 `E:\Project\04-temp\`；记录 SHA256 与 Release 页一致。
+  下载 Task 2 的 setup.exe 到 `E:\Workstation\99-temp\`；记录 SHA256 与 Release 页一致。
 
 - [ ] **Step 2: 用户确认后覆盖安装**
 
@@ -122,4 +122,4 @@ git commit -m "ci: add fork dispatch build workflow for windows installer"
 
 - [ ] **Step 4: 清理**
 
-  删除 `E:\Project\04-temp` 下安装包与临时目录；告知用户 fork 后续同步上游的方式（merge upstream/dev）。
+  删除 `E:\Workstation\99-temp` 下安装包与临时目录；告知用户 fork 后续同步上游的方式（merge upstream/dev）。

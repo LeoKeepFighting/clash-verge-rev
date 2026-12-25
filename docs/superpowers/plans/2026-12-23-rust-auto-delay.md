@@ -10,21 +10,21 @@
 
 ## Global Constraints
 
-- 工作目录：`E:\Project\01-apps\clash-verge-rev`，dev 分支；**新装机前不重启 Verge**
+- 工作目录：`E:\Workstation\01-apps\clash-verge-rev`，dev 分支；**新装机前不重启 Verge**
 - 所有 cargo 命令必须带以下环境（本机 rust-toolchain.toml 钉 1.100.1 会解析成 msvc 而失败）：
 
 ```bash
-export RUSTUP_HOME='E:\Project\01-apps\rustup' CARGO_HOME='E:\Project\01-apps\cargo'
-export PATH="/e/Project/01-apps/cargo/bin:$PATH"
+export RUSTUP_HOME='E:\Workstation\01-apps\rustup' CARGO_HOME='E:\Workstation\01-apps\cargo'
+export PATH="/e/Workstation/01-apps/cargo/bin:$PATH"
 export RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu   # gnu 工具链，绕过 rust-toolchain.toml 的 msvc 解析
-export PATH="/e/Project/01-apps/mingw64-ucrt/ucrt64/bin:/e/Project/01-apps/rustup/toolchains/stable-x86_64-pc-windows-gnu/lib/rustlib/x86_64-pc-windows-gnu/bin/self-contained:$PATH"  # 两段都必须：前者给 cc-rs 真 gcc，后者给 dlltool 找 as/ld
+export PATH="/e/Workstation/01-apps/mingw64-ucrt/ucrt64/bin:/e/Workstation/01-apps/rustup/toolchains/stable-x86_64-pc-windows-gnu/lib/rustlib/x86_64-pc-windows-gnu/bin/self-contained:$PATH"  # 两段都必须：前者给 cc-rs 真 gcc，后者给 dlltool 找 as/ld
 export https_proxy=http://127.0.0.1:7897 http_proxy=http://127.0.0.1:7897  # 依赖下载/git 走代理
 ```
 
 - 工具链已修复三处（2026-12-23，全部部署在 E 盘）：
   ① rust-toolchain.toml 钉 `1.100.1` 会解析成 msvc（本机无 link.exe 必败），必须用 `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` 覆盖；
   ② rust-mingw 组件不带汇编器 `as.exe`，dlltool 生成导入库时要 spawn 它——已从 MSYS2 binutils 2.47 提取 `as.exe` 放入 `…\bin\self-contained\`；
-  ③ 含 C 代码的依赖 crate 走 cc-rs，需要真 gcc——完整 MinGW 工具链（MSYS2 ucrt64：gcc 16.2.0 + binutils 2.47 + gmp/isl/mpc/mpfr/zlib/zstd/winpthread/default-manifest）部署在 `E:\Project\01-apps\mingw64-ucrt\ucrt64`，编译链接运行已全链路实测通过。
+  ③ 含 C 代码的依赖 crate 走 cc-rs，需要真 gcc——完整 MinGW 工具链（MSYS2 ucrt64：gcc 16.2.0 + binutils 2.47 + gmp/isl/mpc/mpfr/zlib/zstd/winpthread/default-manifest）部署在 `E:\Workstation\01-apps\mingw64-ucrt\ucrt64`，编译链接运行已全链路实测通过。
   若将来重装/升级工具链，需重做 ②③。
 
 - git：commit 一律 `--no-verify`；英文 Conventional Commit；结尾加 `Co-Authored-By: Claude Code <noreply@anthropic.com>`；签名密钥不动不提交；**push 与触发 CI 前单独向用户确认**
